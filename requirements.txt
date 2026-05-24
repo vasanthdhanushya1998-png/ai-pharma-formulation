@@ -1,0 +1,9 @@
+streamlit
+pandas
+numpy
+requests
+reportlab
+python-docx
+pillow
+openpyxl
+rdkit
