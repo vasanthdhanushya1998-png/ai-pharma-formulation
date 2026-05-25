@@ -49,7 +49,40 @@ DISCLAIMER = (
     "decision support and hypothesis generation — NOT for regulatory, clinical, or final "
     "formulation decisions. Verify all results experimentally and with qualified experts."
 )
+SOFTWARE_AUTHOR = "Vasanth S."
+SOFTWARE_YEAR = "2026"
+SOFTWARE_TITLE = APP_NAME
+SOFTWARE_VERSION = APP_VERSION
+SOFTWARE_TYPE = "Computer software"
 
+SOFTWARE_CITATIONS = {
+    "Harvard": f"{SOFTWARE_AUTHOR} ({SOFTWARE_YEAR}) {SOFTWARE_TITLE}. Version {SOFTWARE_VERSION}. {SOFTWARE_TYPE}.",
+    "APA 7th": f"{SOFTWARE_AUTHOR} ({SOFTWARE_YEAR}). {SOFTWARE_TITLE} (Version {SOFTWARE_VERSION}) [{SOFTWARE_TYPE}].",
+    "IEEE": f"[1] {SOFTWARE_AUTHOR}, {SOFTWARE_TITLE}, Version {SOFTWARE_VERSION}, {SOFTWARE_YEAR}. {SOFTWARE_TYPE}.",
+    "Vancouver": f"{SOFTWARE_AUTHOR}. {SOFTWARE_TITLE} [computer software]. Version {SOFTWARE_VERSION}. {SOFTWARE_YEAR}.",
+    "MLA 9th": f"{SOFTWARE_AUTHOR}. {SOFTWARE_TITLE}. Version {SOFTWARE_VERSION}, {SOFTWARE_YEAR}. Computer software.",
+    "Chicago": f"{SOFTWARE_AUTHOR}. {SOFTWARE_YEAR}. {SOFTWARE_TITLE}. Version {SOFTWARE_VERSION}. Computer software.",
+    "AMA": f"{SOFTWARE_AUTHOR}. {SOFTWARE_TITLE}. Version {SOFTWARE_VERSION}. Computer software. Published {SOFTWARE_YEAR}.",
+    "ACS": f"{SOFTWARE_AUTHOR}. {SOFTWARE_TITLE}, version {SOFTWARE_VERSION}; computer software, {SOFTWARE_YEAR}.",
+    "BibTeX": f"""@software{{pharma_formulation_platform_2026,
+  author  = {{{SOFTWARE_AUTHOR}}},
+  title   = {{{SOFTWARE_TITLE}}},
+  version = {{{SOFTWARE_VERSION}}},
+  year    = {{{SOFTWARE_YEAR}}},
+  type    = {{{SOFTWARE_TYPE}}}
+}}""",
+    "RIS": f"""TY  - COMP
+AU  - {SOFTWARE_AUTHOR}
+TI  - {SOFTWARE_TITLE}
+PY  - {SOFTWARE_YEAR}
+ET  - Version {SOFTWARE_VERSION}
+N2  - {SOFTWARE_TYPE}
+ER  -"""
+}
+
+
+def software_citation_rows() -> List[Dict[str, str]]:
+    return [{"Citation Style": style, "Citation Text": text} for style, text in SOFTWARE_CITATIONS.items()]
 SCORE_HIGH = 0.66
 SCORE_MODERATE = 0.38
 
@@ -978,9 +1011,9 @@ def result_table_pack(result: FullResult) -> Dict[str, List[Dict[str, Any]]]:
         "Validation Table": [asdict_safe(r) for r in result.validation.runs],
         "External Software / Website Parameter Table": external_rows_for_report(result),
         "Structure Image Table": [asdict_safe(i) for i in result.images],
-        "Report File Table": [{"Report Type": k, "Path": v} for k, v in result.report_paths.items()],
-    }
-
+       "Report File Table": [{"Report Type": k, "Path": v} for k, v in result.report_paths.items()],
+    "16 Software Citation Table": software_citation_rows(),
+}
 
 def _result_summary_row(r: FullResult) -> Dict[str, Any]:
     top_exc = r.excipients[0] if r.excipients else None
@@ -1167,9 +1200,8 @@ def build_report_tables(results: List[FullResult], combo_excipients: List[Dict[s
         "13 External Software / Website Parameter Table": external,
         "14 Structure Image Table": image_rows,
         "15 Validation Table": validation_rows,
+        "16 Software Citation Table": software_citation_rows(),
     }
-
-
 # =============================================================================
 # 11. REPORTS
 # =============================================================================
@@ -1497,6 +1529,7 @@ def run_streamlit():
     if not HAS_STREAMLIT:
         print("Streamlit is not installed. Run: python -m pip install streamlit")
         return
+
     st.set_page_config(page_title=APP_NAME, page_icon="💊", layout="wide")
     st.markdown("""
     <style>
@@ -1508,9 +1541,22 @@ def run_streamlit():
     div[data-testid="stDataFrame"]{border:1px solid #94a3b8;border-radius:14px;overflow:hidden;}
     </style>
     """, unsafe_allow_html=True)
+
     if not password_gate():
         return
-    st.markdown(f"<div class='hero'><h1>{APP_NAME}</h1><p>Single-file stable build • SMILES input • formulation intelligence • aligned reports</p></div>", unsafe_allow_html=True)
+
+    st.markdown(
+        f"<div class='hero'><h1>{APP_NAME}</h1>"
+        f"<p>Single-file stable build • SMILES input • formulation intelligence • aligned reports</p></div>",
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("How to cite this software", expanded=False):
+        st.caption("Use any citation style required by your college, guide, report, publication, or presentation.")
+        for style_name, citation_text in SOFTWARE_CITATIONS.items():
+            st.markdown(f"**{style_name}**")
+            language = "bibtex" if style_name == "BibTeX" else "text"
+            st.code(citation_text, language=language)
 
     with st.sidebar:
         st.header("Input")
@@ -1533,34 +1579,51 @@ def run_streamlit():
 
     drugs: List[Dict[str, str]] = []
     st.markdown("<div class='section'>Drug SMILES Inputs</div>", unsafe_allow_html=True)
+
     for i in range(1, drug_count + 1):
         c1, c2 = st.columns([1, 3])
         default_name = example if (i == 1 and example != "Custom") else (f"Drug {i}" if i > 1 else "Drug 1")
         default_smiles = KNOWN_DRUGS.get(example, "") if i == 1 and example != "Custom" else ""
+
         with c1:
             name = st.text_input(f"Drug {i} name", value=default_name, key=f"drug_name_{i}")
         with c2:
             smi = st.text_input(f"Drug {i} SMILES", value=default_smiles, key=f"drug_smiles_{i}")
+
         if smi.strip():
             drugs.append({"name": name.strip() or f"Drug {i}", "smiles": smi.strip()})
 
-    manual_rows = []
+    manual_rows: List[str] = []
     if excipient_mode != "auto" and manual_count:
         st.markdown("<div class='section'>Manual Excipients</div>", unsafe_allow_html=True)
         for i in range(1, manual_count + 1):
             c1, c2, c3 = st.columns([1.2, 2.2, 1.2])
-            with c1: en = st.text_input(f"Excipient {i} name", key=f"en_{i}")
-            with c2: es = st.text_input(f"Excipient {i} SMILES", key=f"es_{i}")
-            with c3: ec = st.text_input(f"Excipient {i} category", value="Manual excipient", key=f"ec_{i}")
+            with c1:
+                en = st.text_input(f"Excipient {i} name", key=f"en_{i}")
+            with c2:
+                es = st.text_input(f"Excipient {i} SMILES", key=f"es_{i}")
+            with c3:
+                ec = st.text_input(f"Excipient {i} category", value="Manual excipient", key=f"ec_{i}")
             er = st.text_input(f"Excipient {i} role", value="Manual screening excipient", key=f"er_{i}")
+
             if es.strip():
-                manual_rows.append(f"{en or 'Manual Excipient '+str(i)},{es},{ec},{er},manual,Verify experimentally")
+                manual_rows.append(f"{en or 'Manual Excipient ' + str(i)},{es},{ec},{er},manual,Verify experimentally")
+
     manual_text = "\n".join(manual_rows)
 
     if st.button("Run Formulation Intelligence", type="primary", use_container_width=True):
         try:
             with st.spinner("Running analysis and creating reports..."):
-                bundle = analyze_drug_set(drugs, online=online, top_k=top_k, export_dir=export_dir, create_images=create_images, excipient_mode=excipient_mode, manual_excipients_text=manual_text, screening_limit=screening_limit)
+                bundle = analyze_drug_set(
+                    drugs,
+                    online=online,
+                    top_k=top_k,
+                    export_dir=export_dir,
+                    create_images=create_images,
+                    excipient_mode=excipient_mode,
+                    manual_excipients_text=manual_text,
+                    screening_limit=screening_limit,
+                )
                 st.session_state["bundle"] = bundle
             st.success("Analysis completed.")
         except Exception as exc:
@@ -1573,25 +1636,48 @@ def run_streamlit():
         return
 
     tables = bundle["tables"]
-    tabs = st.tabs(["Overview", "Drug Tables", "Combination Risk", "Excipients", "Formulation", "External Tables", "Structure Images", "Reports"])
+    tabs = st.tabs([
+        "Overview",
+        "Drug Tables",
+        "Combination Risk",
+        "Excipients",
+        "Formulation",
+        "External Tables",
+        "Structure Images",
+        "Reports",
+    ])
+
     with tabs[0]:
         show_table(tables.get("00 Final Decision Panel", []), 220, "decision")
         show_table(tables.get("01 Drug Summary", []), 320, "summary")
+
     with tabs[1]:
-        for key in ["02 Descriptor Table - Drug Columns", "03 Physicochemical Table - Drug Columns", "04 ADMET Table - Drug Columns", "05 Toxicity Table - Drug Columns", "06 Target Heuristic Table", "07 Cell-Line Relevance Heuristic Table"]:
+        for key in [
+            "02 Descriptor Table - Drug Columns",
+            "03 Physicochemical Table - Drug Columns",
+            "04 ADMET Table - Drug Columns",
+            "05 Toxicity Table - Drug Columns",
+            "06 Target Heuristic Table",
+            "07 Cell-Line Relevance Heuristic Table",
+        ]:
             st.markdown(f"<div class='section'>{html.escape(key)}</div>", unsafe_allow_html=True)
             show_table(tables.get(key, []), 420, key)
+
     with tabs[2]:
         show_table(tables.get("11 Drug Combination Risk Table", []), 360, "risk")
+
     with tabs[3]:
         show_table(tables.get("09 Single Combined Excipient Ranking", []), 520, "combo_excip")
         st.markdown("<div class='section'>Individual Drug Excipient Ranking</div>", unsafe_allow_html=True)
         show_table(tables.get("08 Individual Drug Excipient Ranking", []), 520, "ind_excip")
+
     with tabs[4]:
         show_table(tables.get("10 Maximum Four Formulation Suggestions", []), 360, "form")
         show_table(tables.get("12 Dosage Form Suitability Table", []), 360, "dosage")
+
     with tabs[5]:
         show_table(tables.get("13 External Software / Website Parameter Table", []), 620, "external")
+
     with tabs[6]:
         for res in bundle["results"]:
             st.markdown(f"### {html.escape(res.drug_name)}")
@@ -1604,6 +1690,7 @@ def run_streamlit():
                     if p.exists():
                         st.image(str(p), use_container_width=True)
                     st.caption(img.status)
+
     with tabs[7]:
         download_reports(bundle.get("combo_reports", {}))
 
